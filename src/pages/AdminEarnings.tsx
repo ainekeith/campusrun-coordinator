@@ -1,23 +1,37 @@
 import { useState, useEffect } from 'react';
-import { DollarSign, TrendingUp, Calendar } from 'lucide-react';
+import { DollarSign, TrendingUp, Calendar, RefreshCw } from 'lucide-react';
 import { EarningsEntry } from '@/types';
-import { getEarnings } from '@/lib/storage';
+import { supabase } from '@/integrations/supabase/client';
 
 const AdminEarnings = () => {
   const [earnings, setEarnings] = useState<EarningsEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadEarnings = async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from('earnings')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      setEarnings(data as EarningsEntry[]);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    setEarnings(getEarnings());
+    loadEarnings();
   }, []);
 
-  const totalEarnings = earnings.reduce((sum, e) => sum + e.amount, 0);
+  const totalEarnings = earnings.reduce((sum, e) => sum + Number(e.amount), 0);
   
   const todayEarnings = earnings
     .filter(e => {
       const today = new Date().toDateString();
-      return new Date(e.createdAt).toDateString() === today;
+      return new Date(e.created_at).toDateString() === today;
     })
-    .reduce((sum, e) => sum + e.amount, 0);
+    .reduce((sum, e) => sum + Number(e.amount), 0);
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
@@ -28,6 +42,14 @@ const AdminEarnings = () => {
       minute: '2-digit',
     });
   };
+
+  if (loading) {
+    return (
+      <div className="p-4 lg:p-8 flex items-center justify-center min-h-[50vh]">
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 lg:p-8">
@@ -89,10 +111,10 @@ const AdminEarnings = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-foreground truncate">{entry.description}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(entry.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(entry.created_at)}</p>
                 </div>
                 <span className="font-display font-bold text-status-completed">
-                  +₦{entry.amount}
+                  +₦{Number(entry.amount).toLocaleString()}
                 </span>
               </div>
             ))

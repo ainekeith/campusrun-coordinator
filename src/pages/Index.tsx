@@ -69,12 +69,12 @@ const Index = () => {
                   <div className="flex gap-4 text-sm">
                     <div className="flex items-center gap-1.5">
                       <Sun className="w-4 h-4 text-accent" />
-                      <span className="text-foreground font-medium">₦{PRICING.ride.day}</span>
+                      <span className="text-foreground font-medium">₦{PRICING.passenger.day}</span>
                       <span className="text-muted-foreground">day</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Moon className="w-4 h-4 text-primary" />
-                      <span className="text-foreground font-medium">₦{PRICING.ride.night}</span>
+                      <span className="text-foreground font-medium">₦{PRICING.passenger.night}</span>
                       <span className="text-muted-foreground">night</span>
                     </div>
                   </div>

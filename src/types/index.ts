@@ -1,43 +1,41 @@
-export type ServiceType = 'ride' | 'errand';
+export type ServiceType = 'passenger' | 'errand';
 export type TimeType = 'now' | 'scheduled';
 export type DayNight = 'day' | 'night';
 export type RequestStatus = 'new' | 'confirmed' | 'assigned' | 'completed' | 'cancelled';
-export type RiderAvailability = 'available' | 'busy';
+export type RiderStatus = 'available' | 'busy';
 
 export interface ServiceRequest {
   id: string;
-  fullName: string;
-  phoneNumber: string;
-  serviceType: ServiceType;
-  pickupLocation: string;
+  full_name: string;
+  phone_number: string;
+  service_type: ServiceType;
+  pickup_location: string;
   destination: string;
-  timeType: TimeType;
-  scheduledTime?: string;
-  dayNight: DayNight;
-  notes?: string;
+  time_type: TimeType;
+  scheduled_time?: string | null;
+  period: DayNight;
+  notes?: string | null;
   status: RequestStatus;
-  assignedRiderId?: string;
-  adminNotes?: string;
-  createdAt: string;
-  completedAt?: string;
-  serviceFee?: number;
+  assigned_rider_id?: string | null;
+  admin_notes?: string | null;
+  created_at: string;
 }
 
 export interface Rider {
   id: string;
   name: string;
-  phoneNumber: string;
-  assignedRoutes: string[];
-  availability: RiderAvailability;
-  createdAt: string;
+  phone: string;
+  assigned_routes: string[] | null;
+  status: RiderStatus;
+  created_at: string;
 }
 
 export interface EarningsEntry {
   id: string;
-  requestId: string;
+  request_id: string | null;
   amount: number;
   description: string;
-  createdAt: string;
+  created_at: string;
 }
 
 export const LOCATIONS = [
@@ -66,7 +64,7 @@ export const LOCATIONS = [
 ] as const;
 
 export const PRICING = {
-  ride: {
+  passenger: {
     day: 200,
     night: 300,
   },

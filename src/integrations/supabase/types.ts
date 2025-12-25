@@ -14,7 +14,124 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      earnings: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string
+          id: string
+          request_id: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description: string
+          id?: string
+          request_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string
+          id?: string
+          request_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "earnings_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      riders: {
+        Row: {
+          assigned_routes: string[] | null
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          status: string
+        }
+        Insert: {
+          assigned_routes?: string[] | null
+          created_at?: string
+          id?: string
+          name: string
+          phone: string
+          status?: string
+        }
+        Update: {
+          assigned_routes?: string[] | null
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      service_requests: {
+        Row: {
+          admin_notes: string | null
+          assigned_rider_id: string | null
+          created_at: string
+          destination: string
+          full_name: string
+          id: string
+          notes: string | null
+          period: string
+          phone_number: string
+          pickup_location: string
+          scheduled_time: string | null
+          service_type: string
+          status: string
+          time_type: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          assigned_rider_id?: string | null
+          created_at?: string
+          destination: string
+          full_name: string
+          id?: string
+          notes?: string | null
+          period: string
+          phone_number: string
+          pickup_location: string
+          scheduled_time?: string | null
+          service_type: string
+          status?: string
+          time_type: string
+        }
+        Update: {
+          admin_notes?: string | null
+          assigned_rider_id?: string | null
+          created_at?: string
+          destination?: string
+          full_name?: string
+          id?: string
+          notes?: string | null
+          period?: string
+          phone_number?: string
+          pickup_location?: string
+          scheduled_time?: string | null
+          service_type?: string
+          status?: string
+          time_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_requests_assigned_rider_id_fkey"
+            columns: ["assigned_rider_id"]
+            isOneToOne: false
+            referencedRelation: "riders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
