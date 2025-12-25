@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Phone, User, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Phone, User, Trash2, ToggleLeft, ToggleRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,54 +10,97 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Rider, RiderAvailability } from '@/types';
-import { getRiders, saveRider, updateRider, deleteRider } from '@/lib/storage';
+import { Rider, RiderStatus } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 const AdminRiders = () => {
   const [riders, setRiders] = useState<Rider[]>([]);
+  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [newRider, setNewRider] = useState({ name: '', phoneNumber: '', routes: '' });
+  const [newRider, setNewRider] = useState({ name: '', phone: '', routes: '' });
 
-  const loadRiders = () => {
-    setRiders(getRiders());
+  const loadRiders = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('riders')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      setRiders(data as Rider[]);
+    }
+    if (error) {
+      toast.error('Failed to load riders');
+    }
+    setLoading(false);
   };
 
   useEffect(() => {
     loadRiders();
   }, []);
 
-  const handleAddRider = (e: React.FormEvent) => {
+  const handleAddRider = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRider.name || !newRider.phoneNumber) return;
+    if (!newRider.name || !newRider.phone) return;
 
-    const rider: Rider = {
-      id: crypto.randomUUID(),
+    const { error } = await supabase.from('riders').insert({
       name: newRider.name,
-      phoneNumber: newRider.phoneNumber,
-      assignedRoutes: newRider.routes.split(',').map(r => r.trim()).filter(Boolean),
-      availability: 'available',
-      createdAt: new Date().toISOString(),
-    };
+      phone: newRider.phone,
+      assigned_routes: newRider.routes.split(',').map(r => r.trim()).filter(Boolean),
+    });
 
-    saveRider(rider);
-    setNewRider({ name: '', phoneNumber: '', routes: '' });
+    if (error) {
+      toast.error('Failed to add rider');
+      return;
+    }
+
+    toast.success('Rider added');
+    setNewRider({ name: '', phone: '', routes: '' });
     setDialogOpen(false);
     loadRiders();
   };
 
-  const toggleAvailability = (id: string, current: RiderAvailability) => {
-    updateRider(id, { 
-      availability: current === 'available' ? 'busy' : 'available' 
-    });
+  const toggleAvailability = async (id: string, current: RiderStatus) => {
+    const newStatus: RiderStatus = current === 'available' ? 'busy' : 'available';
+    
+    const { error } = await supabase
+      .from('riders')
+      .update({ status: newStatus })
+      .eq('id', id);
+
+    if (error) {
+      toast.error('Failed to update status');
+      return;
+    }
+
     loadRiders();
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this rider?')) {
-      deleteRider(id);
-      loadRiders();
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this rider?')) return;
+
+    const { error } = await supabase
+      .from('riders')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      toast.error('Failed to delete rider');
+      return;
     }
+
+    toast.success('Rider deleted');
+    loadRiders();
   };
+
+  if (loading) {
+    return (
+      <div className="p-4 lg:p-8 flex items-center justify-center min-h-[50vh]">
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 lg:p-8">
@@ -68,7 +111,7 @@ const AdminRiders = () => {
             Riders
           </h1>
           <p className="text-muted-foreground">
-            {riders.length} riders, {riders.filter(r => r.availability === 'available').length} available
+            {riders.length} riders, {riders.filter(r => r.status === 'available').length} available
           </p>
         </div>
         
@@ -101,8 +144,8 @@ const AdminRiders = () => {
                   id="phone"
                   type="tel"
                   placeholder="e.g. 08012345678"
-                  value={newRider.phoneNumber}
-                  onChange={(e) => setNewRider({ ...newRider, phoneNumber: e.target.value })}
+                  value={newRider.phone}
+                  onChange={(e) => setNewRider({ ...newRider, phone: e.target.value })}
                   className="mt-1.5"
                   required
                 />
@@ -150,24 +193,24 @@ const AdminRiders = () => {
                     <span className="font-semibold text-foreground">{rider.name}</span>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full ${
-                        rider.availability === 'available'
+                        rider.status === 'available'
                           ? 'bg-status-completed/10 text-status-completed'
                           : 'bg-status-cancelled/10 text-status-cancelled'
                       }`}
                     >
-                      {rider.availability === 'available' ? 'Available' : 'Busy'}
+                      {rider.status === 'available' ? 'Available' : 'Busy'}
                     </span>
                   </div>
                   <a
-                    href={`tel:${rider.phoneNumber}`}
+                    href={`tel:${rider.phone}`}
                     className="flex items-center gap-1 text-sm text-primary hover:underline mt-1"
                   >
                     <Phone className="w-3 h-3" />
-                    {rider.phoneNumber}
+                    {rider.phone}
                   </a>
-                  {rider.assignedRoutes.length > 0 && (
+                  {rider.assigned_routes && rider.assigned_routes.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-2">
-                      {rider.assignedRoutes.map((route, i) => (
+                      {rider.assigned_routes.map((route, i) => (
                         <span
                           key={i}
                           className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground"
@@ -182,10 +225,10 @@ const AdminRiders = () => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => toggleAvailability(rider.id, rider.availability)}
-                    title={rider.availability === 'available' ? 'Mark as busy' : 'Mark as available'}
+                    onClick={() => toggleAvailability(rider.id, rider.status)}
+                    title={rider.status === 'available' ? 'Mark as busy' : 'Mark as available'}
                   >
-                    {rider.availability === 'available' ? (
+                    {rider.status === 'available' ? (
                       <ToggleRight className="w-5 h-5 text-status-completed" />
                     ) : (
                       <ToggleLeft className="w-5 h-5 text-muted-foreground" />

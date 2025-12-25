@@ -9,8 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ServiceRequest, RequestStatus, Rider, PRICING, EarningsEntry } from '@/types';
-import { getRequests, updateRequest, getRiders, saveEarning } from '@/lib/storage';
+import { ServiceRequest, RequestStatus, Rider, PRICING } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 const statusColors: Record<RequestStatus, string> = {
   new: 'bg-status-new/10 text-status-new border-status-new/30',
@@ -33,53 +34,81 @@ const AdminDashboard = () => {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<RequestStatus | 'all'>('all');
+  const [loading, setLoading] = useState(true);
 
-  const loadData = () => {
-    setRequests(getRequests());
-    setRiders(getRiders());
+  const loadData = async () => {
+    setLoading(true);
+    
+    const [requestsRes, ridersRes] = await Promise.all([
+      supabase.from('service_requests').select('*').order('created_at', { ascending: false }),
+      supabase.from('riders').select('*').order('created_at', { ascending: false })
+    ]);
+
+    if (requestsRes.data) {
+      setRequests(requestsRes.data as ServiceRequest[]);
+    }
+    if (ridersRes.data) {
+      setRiders(ridersRes.data as Rider[]);
+    }
+    
+    setLoading(false);
   };
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const handleStatusChange = (id: string, status: RequestStatus) => {
+  const handleStatusChange = async (id: string, status: RequestStatus) => {
     const request = requests.find(r => r.id === id);
     if (!request) return;
 
-    const updates: Partial<ServiceRequest> = { status };
+    const { error } = await supabase
+      .from('service_requests')
+      .update({ status })
+      .eq('id', id);
+
+    if (error) {
+      toast.error('Failed to update status');
+      return;
+    }
     
+    // If completed, log earnings
     if (status === 'completed' && request.status !== 'completed') {
-      updates.completedAt = new Date().toISOString();
-      const price = PRICING[request.serviceType][request.dayNight];
-      updates.serviceFee = price;
-      
-      // Log earning
-      const earning: EarningsEntry = {
-        id: crypto.randomUUID(),
-        requestId: id,
+      const price = PRICING[request.service_type][request.period];
+      await supabase.from('earnings').insert({
+        request_id: id,
         amount: price,
-        description: `${request.serviceType === 'ride' ? 'Ride' : 'Errand'}: ${request.pickupLocation} → ${request.destination}`,
-        createdAt: new Date().toISOString(),
-      };
-      saveEarning(earning);
+        description: `${request.service_type === 'passenger' ? 'Ride' : 'Errand'}: ${request.pickup_location} → ${request.destination}`,
+      });
     }
 
-    updateRequest(id, updates);
+    toast.success('Status updated');
     loadData();
   };
 
-  const handleAssignRider = (requestId: string, riderId: string) => {
-    updateRequest(requestId, { 
-      assignedRiderId: riderId,
-      status: 'assigned'
-    });
+  const handleAssignRider = async (requestId: string, riderId: string) => {
+    const { error } = await supabase
+      .from('service_requests')
+      .update({ 
+        assigned_rider_id: riderId,
+        status: 'assigned' as RequestStatus
+      })
+      .eq('id', requestId);
+
+    if (error) {
+      toast.error('Failed to assign rider');
+      return;
+    }
+
+    toast.success('Rider assigned');
     loadData();
   };
 
-  const handleUpdateNotes = (id: string, notes: string) => {
-    updateRequest(id, { adminNotes: notes });
-    loadData();
+  const handleUpdateNotes = async (id: string, notes: string) => {
+    await supabase
+      .from('service_requests')
+      .update({ admin_notes: notes })
+      .eq('id', id);
   };
 
   const filteredRequests = requests.filter(r => 
@@ -95,6 +124,14 @@ const AdminDashboard = () => {
       minute: '2-digit',
     });
   };
+
+  if (loading) {
+    return (
+      <div className="p-4 lg:p-8 flex items-center justify-center min-h-[50vh]">
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 lg:p-8">
@@ -147,9 +184,9 @@ const AdminDashboard = () => {
               >
                 <div className="flex items-start gap-3">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    request.serviceType === 'ride' ? 'bg-primary/10' : 'bg-accent/10'
+                    request.service_type === 'passenger' ? 'bg-primary/10' : 'bg-accent/10'
                   }`}>
-                    {request.serviceType === 'ride' ? (
+                    {request.service_type === 'passenger' ? (
                       <Car className={`w-5 h-5 text-primary`} />
                     ) : (
                       <Package className={`w-5 h-5 text-accent`} />
@@ -157,16 +194,16 @@ const AdminDashboard = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-foreground">{request.fullName}</span>
+                      <span className="font-semibold text-foreground">{request.full_name}</span>
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${statusColors[request.status]}`}>
                         {statusLabels[request.status]}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground truncate mt-0.5">
-                      {request.pickupLocation} → {request.destination}
+                      {request.pickup_location} → {request.destination}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {formatTime(request.createdAt)} · {request.dayNight === 'day' ? '☀️' : '🌙'} {request.timeType === 'scheduled' ? 'Scheduled' : 'Now'}
+                      {formatTime(request.created_at)} · {request.period === 'day' ? '☀️' : '🌙'} {request.time_type === 'scheduled' ? 'Scheduled' : 'Now'}
                     </p>
                   </div>
                   <div className="flex-shrink-0">
@@ -186,17 +223,17 @@ const AdminDashboard = () => {
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div className="flex items-center gap-2">
                       <User className="w-4 h-4 text-muted-foreground" />
-                      <span className="text-foreground">{request.fullName}</span>
+                      <span className="text-foreground">{request.full_name}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Phone className="w-4 h-4 text-muted-foreground" />
-                      <a href={`tel:${request.phoneNumber}`} className="text-primary hover:underline">
-                        {request.phoneNumber}
+                      <a href={`tel:${request.phone_number}`} className="text-primary hover:underline">
+                        {request.phone_number}
                       </a>
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
-                      <span className="text-foreground">{request.pickupLocation}</span>
+                      <span className="text-foreground">{request.pickup_location}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
@@ -205,15 +242,15 @@ const AdminDashboard = () => {
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-muted-foreground" />
                       <span className="text-foreground">
-                        {request.timeType === 'scheduled' && request.scheduledTime
-                          ? new Date(request.scheduledTime).toLocaleString()
+                        {request.time_type === 'scheduled' && request.scheduled_time
+                          ? new Date(request.scheduled_time).toLocaleString()
                           : 'Now'}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-muted-foreground">Price:</span>
                       <span className="font-semibold text-foreground">
-                        ₦{PRICING[request.serviceType][request.dayNight]}
+                        ₦{PRICING[request.service_type][request.period]}
                       </span>
                     </div>
                   </div>
@@ -249,19 +286,19 @@ const AdminDashboard = () => {
                     <div>
                       <label className="text-xs text-muted-foreground mb-1.5 block">Assign Rider</label>
                       <Select
-                        value={request.assignedRiderId || ''}
+                        value={request.assigned_rider_id || ''}
                         onValueChange={(v) => handleAssignRider(request.id, v)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select rider" />
                         </SelectTrigger>
                         <SelectContent>
-                          {riders.filter(r => r.availability === 'available').map((rider) => (
+                          {riders.filter(r => r.status === 'available').map((rider) => (
                             <SelectItem key={rider.id} value={rider.id}>
                               {rider.name}
                             </SelectItem>
                           ))}
-                          {riders.filter(r => r.availability === 'available').length === 0 && (
+                          {riders.filter(r => r.status === 'available').length === 0 && (
                             <SelectItem value="" disabled>No available riders</SelectItem>
                           )}
                         </SelectContent>
@@ -277,7 +314,7 @@ const AdminDashboard = () => {
                     </label>
                     <Textarea
                       placeholder="Add internal notes..."
-                      value={request.adminNotes || ''}
+                      value={request.admin_notes || ''}
                       onChange={(e) => handleUpdateNotes(request.id, e.target.value)}
                       rows={2}
                     />
@@ -285,8 +322,8 @@ const AdminDashboard = () => {
 
                   {/* WhatsApp Button */}
                   <a
-                    href={`https://wa.me/${request.phoneNumber.replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Hi ${request.fullName}, regarding your CampusRun ${request.serviceType} request...`
+                    href={`https://wa.me/${request.phone_number.replace(/\D/g, '')}?text=${encodeURIComponent(
+                      `Hi ${request.full_name}, regarding your CampusRun ${request.service_type} request...`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

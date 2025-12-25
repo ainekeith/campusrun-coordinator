@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowLeft, Car, Package, Sun, Moon, Clock, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,12 +12,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ServiceType, TimeType, DayNight, LOCATIONS, PRICING, ServiceRequest } from '@/types';
-import { saveRequest } from '@/lib/storage';
+import { ServiceType, TimeType, DayNight, LOCATIONS, PRICING } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 const RequestPage = () => {
-  const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '',
     phoneNumber: '',
@@ -26,39 +27,46 @@ const RequestPage = () => {
     destination: '',
     timeType: 'now' as TimeType,
     scheduledTime: '',
-    dayNight: 'day' as DayNight,
+    period: 'day' as DayNight,
     notes: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.fullName || !formData.phoneNumber || !formData.serviceType || !formData.pickupLocation || !formData.destination) {
+      toast.error('Please fill in all required fields');
       return;
     }
 
-    const request: ServiceRequest = {
-      id: crypto.randomUUID(),
-      fullName: formData.fullName,
-      phoneNumber: formData.phoneNumber,
-      serviceType: formData.serviceType as ServiceType,
-      pickupLocation: formData.pickupLocation,
+    setLoading(true);
+    
+    const { error } = await supabase.from('service_requests').insert({
+      full_name: formData.fullName,
+      phone_number: formData.phoneNumber,
+      service_type: formData.serviceType as ServiceType,
+      pickup_location: formData.pickupLocation,
       destination: formData.destination,
-      timeType: formData.timeType,
-      scheduledTime: formData.timeType === 'scheduled' ? formData.scheduledTime : undefined,
-      dayNight: formData.dayNight,
-      notes: formData.notes || undefined,
-      status: 'new',
-      createdAt: new Date().toISOString(),
-    };
+      time_type: formData.timeType,
+      scheduled_time: formData.timeType === 'scheduled' ? formData.scheduledTime : null,
+      period: formData.period,
+      notes: formData.notes || null,
+    });
 
-    saveRequest(request);
+    setLoading(false);
+
+    if (error) {
+      toast.error('Failed to submit request. Please try again.');
+      console.error(error);
+      return;
+    }
+
     setSubmitted(true);
   };
 
   const getPrice = () => {
     if (!formData.serviceType) return null;
-    return PRICING[formData.serviceType][formData.dayNight];
+    return PRICING[formData.serviceType][formData.period];
   };
 
   if (submitted) {
@@ -137,15 +145,15 @@ const RequestPage = () => {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setFormData({ ...formData, serviceType: 'ride' })}
+                onClick={() => setFormData({ ...formData, serviceType: 'passenger' })}
                 className={`p-4 rounded-xl border-2 transition-all ${
-                  formData.serviceType === 'ride'
+                  formData.serviceType === 'passenger'
                     ? 'border-primary bg-primary/5'
                     : 'border-border bg-card hover:border-primary/50'
                 }`}
               >
-                <Car className={`w-6 h-6 mx-auto mb-2 ${formData.serviceType === 'ride' ? 'text-primary' : 'text-muted-foreground'}`} />
-                <p className={`text-sm font-medium ${formData.serviceType === 'ride' ? 'text-primary' : 'text-foreground'}`}>
+                <Car className={`w-6 h-6 mx-auto mb-2 ${formData.serviceType === 'passenger' ? 'text-primary' : 'text-muted-foreground'}`} />
+                <p className={`text-sm font-medium ${formData.serviceType === 'passenger' ? 'text-primary' : 'text-foreground'}`}>
                   Passenger Ride
                 </p>
               </button>
@@ -257,29 +265,29 @@ const RequestPage = () => {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setFormData({ ...formData, dayNight: 'day' })}
+                onClick={() => setFormData({ ...formData, period: 'day' })}
                 className={`p-3 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${
-                  formData.dayNight === 'day'
+                  formData.period === 'day'
                     ? 'border-accent bg-accent/5'
                     : 'border-border bg-card hover:border-accent/50'
                 }`}
               >
-                <Sun className={`w-4 h-4 ${formData.dayNight === 'day' ? 'text-accent' : 'text-muted-foreground'}`} />
-                <span className={`text-sm font-medium ${formData.dayNight === 'day' ? 'text-accent' : 'text-foreground'}`}>
+                <Sun className={`w-4 h-4 ${formData.period === 'day' ? 'text-accent' : 'text-muted-foreground'}`} />
+                <span className={`text-sm font-medium ${formData.period === 'day' ? 'text-accent' : 'text-foreground'}`}>
                   Day (6am-6pm)
                 </span>
               </button>
               <button
                 type="button"
-                onClick={() => setFormData({ ...formData, dayNight: 'night' })}
+                onClick={() => setFormData({ ...formData, period: 'night' })}
                 className={`p-3 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${
-                  formData.dayNight === 'night'
+                  formData.period === 'night'
                     ? 'border-primary bg-primary/5'
                     : 'border-border bg-card hover:border-primary/50'
                 }`}
               >
-                <Moon className={`w-4 h-4 ${formData.dayNight === 'night' ? 'text-primary' : 'text-muted-foreground'}`} />
-                <span className={`text-sm font-medium ${formData.dayNight === 'night' ? 'text-primary' : 'text-foreground'}`}>
+                <Moon className={`w-4 h-4 ${formData.period === 'night' ? 'text-primary' : 'text-muted-foreground'}`} />
+                <span className={`text-sm font-medium ${formData.period === 'night' ? 'text-primary' : 'text-foreground'}`}>
                   Night (6pm-6am)
                 </span>
               </button>
@@ -308,8 +316,8 @@ const RequestPage = () => {
           )}
 
           {/* Submit */}
-          <Button type="submit" variant="hero" size="xl" className="w-full">
-            Submit Request
+          <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
+            {loading ? 'Submitting...' : 'Submit Request'}
           </Button>
         </form>
       </main>
