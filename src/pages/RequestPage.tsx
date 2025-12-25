@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Car, Package, Sun, Moon, Clock, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,13 +12,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ServiceType, TimeType, DayNight, LOCATIONS, PRICING } from '@/types';
+import { ServiceType, TimeType, DayNight, PRICING } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+
+interface Location {
+  id: string;
+  name: string;
+  category: string;
+}
 
 const RequestPage = () => {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [locations, setLocations] = useState<Location[]>([]);
   const [formData, setFormData] = useState({
     fullName: '',
     phoneNumber: '',
@@ -30,6 +37,22 @@ const RequestPage = () => {
     period: 'day' as DayNight,
     notes: '',
   });
+
+  useEffect(() => {
+    const loadLocations = async () => {
+      const { data } = await supabase
+        .from('locations')
+        .select('id, name, category')
+        .eq('is_active', true)
+        .order('category')
+        .order('name');
+      
+      if (data) {
+        setLocations(data);
+      }
+    };
+    loadLocations();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +91,9 @@ const RequestPage = () => {
     if (!formData.serviceType) return null;
     return PRICING[formData.serviceType][formData.period];
   };
+
+  const campusLocations = locations.filter(l => l.category === 'campus');
+  const townLocations = locations.filter(l => l.category === 'town');
 
   if (submitted) {
     return (
@@ -186,11 +212,30 @@ const RequestPage = () => {
                   <SelectValue placeholder="Select pickup location" />
                 </SelectTrigger>
                 <SelectContent>
-                  {LOCATIONS.map((loc) => (
-                    <SelectItem key={loc} value={loc}>
-                      {loc}
-                    </SelectItem>
-                  ))}
+                  {campusLocations.length > 0 && (
+                    <>
+                      <SelectItem value="__campus_header" disabled className="text-xs text-muted-foreground font-semibold">
+                        — Campus —
+                      </SelectItem>
+                      {campusLocations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
+                  {townLocations.length > 0 && (
+                    <>
+                      <SelectItem value="__town_header" disabled className="text-xs text-muted-foreground font-semibold">
+                        — Town —
+                      </SelectItem>
+                      {townLocations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -205,11 +250,30 @@ const RequestPage = () => {
                   <SelectValue placeholder="Select destination" />
                 </SelectTrigger>
                 <SelectContent>
-                  {LOCATIONS.map((loc) => (
-                    <SelectItem key={loc} value={loc}>
-                      {loc}
-                    </SelectItem>
-                  ))}
+                  {campusLocations.length > 0 && (
+                    <>
+                      <SelectItem value="__campus_header" disabled className="text-xs text-muted-foreground font-semibold">
+                        — Campus —
+                      </SelectItem>
+                      {campusLocations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
+                  {townLocations.length > 0 && (
+                    <>
+                      <SelectItem value="__town_header" disabled className="text-xs text-muted-foreground font-semibold">
+                        — Town —
+                      </SelectItem>
+                      {townLocations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>
