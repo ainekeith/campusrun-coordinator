@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link, Outlet, useLocation } from 'react-router-dom';
-import { Car, ClipboardList, Users, DollarSign, LogOut, Menu, X } from 'lucide-react';
+import { Car, ClipboardList, Users, DollarSign, LogOut, Menu, X, Settings, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { checkAdminAuth, logoutAdmin } from '@/lib/storage';
 
@@ -24,6 +24,7 @@ const AdminLayout = () => {
     { path: '/admin/dashboard', label: 'Requests', icon: ClipboardList },
     { path: '/admin/riders', label: 'Riders', icon: Users },
     { path: '/admin/earnings', label: 'Earnings', icon: DollarSign },
+    { path: '/admin/settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -31,6 +32,11 @@ const AdminLayout = () => {
       {/* Mobile Header */}
       <header className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-card border-b border-border h-16 flex items-center justify-between px-4">
         <div className="flex items-center gap-3">
+          <Link to="/">
+            <Button variant="ghost" size="icon" className="mr-1">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          </Link>
           <div className="w-8 h-8 rounded-lg gradient-hero flex items-center justify-center">
             <Car className="w-4 h-4 text-primary-foreground" />
           </div>
@@ -54,6 +60,11 @@ const AdminLayout = () => {
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="h-16 flex items-center gap-3 px-6 border-b border-border">
+            <Link to="/">
+              <Button variant="ghost" size="icon" className="mr-1">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
             <div className="w-10 h-10 rounded-xl gradient-hero flex items-center justify-center">
               <Car className="w-5 h-5 text-primary-foreground" />
             </div>
